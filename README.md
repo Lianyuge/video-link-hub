@@ -1,5 +1,7 @@
 # 拾帧 · 视频解析
 
+首页为 index.html，访问 / 或 /index.html 均可打开。直接双击 HTML 只能预览，实际解析需要同一站点的 POST /parse 接口。修改页面后请重新构建容器。
+
 ## NAS 上用 Docker Compose 运行
 
 将项目解压到 NAS，在 Docker 的项目管理中选择包含 compose.yaml 的目录并构建启动，或在该目录执行
