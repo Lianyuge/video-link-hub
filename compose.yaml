@@ -1,0 +1,12 @@
+services:
+  video-link-hub:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${LAN_IP:-0.0.0.0}:${WEB_PORT:-8765}:8765"
+    environment:
+      YOUTUBE_PROXY: "${YOUTUBE_PROXY:-}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
