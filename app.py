@@ -4,10 +4,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 sys.path.insert(0,str(pathlib.Path(__file__).parent/'.deps'))
 import yt_dlp
+from urllib.request import getproxies
+proxy = getproxies().get('https','')
+gateway = urlsplit(proxy)
 
 # Apply to redirects and secondary media lookups too.
 resolve = socket.getaddrinfo
 def public_dns(*args, **kwargs):
+    if gateway.hostname == '127.0.0.1' and args[:2] == (gateway.hostname,gateway.port):
+        return resolve(*args, **kwargs)
     answers = resolve(*args, **kwargs)
     for item in answers:
         ip = ipaddress.ip_address(item[4][0])
@@ -27,6 +32,8 @@ def parse(text):
     opts = dict(quiet=True, no_warnings=True, noplaylist=True, playlistend=1,
                 proxy='', socket_timeout=12, retries=1, extractor_retries=1,
                 cachedir=False, js_runtimes={'node':{},'deno':{}})
+    if parts.hostname in ('youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com'):
+        opts['proxy'] = proxy
     with yt_dlp.YoutubeDL(opts) as engine:
         info = engine.extract_info(url, download=False)
         if 'entries' in info:
