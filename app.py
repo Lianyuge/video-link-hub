@@ -1,17 +1,18 @@
 """Python 3.11+ | pip install -U "yt-dlp[default]" | python app.py"""
-import sys, pathlib, json, re, socket, ipaddress, threading, webbrowser
+import os, sys, pathlib, json, re, socket, ipaddress, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 sys.path.insert(0,str(pathlib.Path(__file__).parent/'.deps'))
 import yt_dlp
 from urllib.request import getproxies
-proxy = getproxies().get('https','')
+container = os.getenv('VIDEO_CONTAINER') == '1'
+proxy = os.getenv('YOUTUBE_PROXY') or getproxies().get('https','')
 gateway = urlsplit(proxy)
 
 # Apply to redirects and secondary media lookups too.
 resolve = socket.getaddrinfo
 def public_dns(*args, **kwargs):
-    if gateway.hostname == '127.0.0.1' and args[:2] == (gateway.hostname,gateway.port):
+    if gateway.hostname and (container or gateway.hostname == '127.0.0.1') and args[:2] == (gateway.hostname,gateway.port):
         return resolve(*args, **kwargs)
     answers = resolve(*args, **kwargs)
     for item in answers:
@@ -73,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(PAGE)
 
     def do_POST(self):
-        if self.path!='/parse' or self.headers.get('Host')!='127.0.0.1:8765' or self.headers.get('X-Parse')!='1':
+        if self.path!='/parse' or (not container and self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
             return self.send_error(403)
         if not slots.acquire(False):
             return self.reply({'error':'任务较多，请稍后重试'},429)
@@ -108,7 +109,7 @@ section{text-align:left;padding:24px;overflow-wrap:anywhere}h2{margin:0;font-siz
 footer{margin:60px 0;font-size:13px}#status{color:#5943cc;margin:20px}
 @media(max-width:620px){form,nav{flex-wrap:wrap}input,select{flex-basis:100%}button,a{flex:1;text-align:center;padding:13px 8px}main{margin-top:6vh}}
 </style>
-<header><b>▶</b> 拾帧 <small>●　本机解析</small></header>
+<header><b>▶</b> 拾帧 <small>●　私人解析</small></header>
 <main><em>VIDEO LINK HUB</em><h1>贴入链接，<em>解析视频</em></h1>
 <p>复制视频网址或整段分享文案，自动识别平台和可用画质</p>
 <form><input type=search required aria-label="视频地址" placeholder="粘贴视频链接或分享文案…"><button type=button class=lite id=pasteBtn>粘贴</button><button id=go>开始解析 →</button></form>
@@ -116,11 +117,11 @@ footer{margin:60px 0;font-size:13px}#status{color:#5943cc;margin:20px}
 <div id=status role=status></div>
 <section hidden><h2></h2><p></p><nav><select aria-label="媒体格式"></select><button class=lite id=copyBtn>复制直链</button><a target=_blank rel=noreferrer>打开资源 ↗</a></nav>
 <video controls preload=none playsinline></video><small>直链有时效。部分格式需要专用播放器或原站授权。</small></section>
-<footer>仅解析你有权使用的公开内容 · 本机不保存解析历史</footer></main>
+<footer>仅解析你有权使用的公开内容 · 服务不保存解析历史</footer></main>
 <script>
 const $=s=>document.querySelector(s),input=$('input'),panel=$('section'),select=$('select'),video=$('video'),say=t=>$('#status').textContent=t
-$('#pasteBtn').onclick=async()=>{try{input.value=await navigator.clipboard.readText();say('')}catch{say('请直接在输入框粘贴链接')}input.focus()}
-$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(select.value);say('直链已复制')}catch{say('请右键点击打开资源，复制链接')}}
+$('#pasteBtn').onclick=async()=>{try{input.value=await navigator.clipboard.readText();say('')}catch{say('请长按输入框或按 Ctrl+V 粘贴链接')}input.focus()}
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(select.value);say('直链已复制')}catch{window.prompt('请长按或按 Ctrl+C 复制直链',select.value)}}
 select.onchange=()=>{video.src=$('a').href=select.value;say('')}
 video.onerror=()=>{if(!panel.hidden)say('浏览器无法播放此格式，请切换画质或打开资源')}
 $('form').onsubmit=async e=>{
@@ -134,12 +135,13 @@ $('form').onsubmit=async e=>{
  $('h2').textContent=d.title;$('section p').textContent=d.meta
  select.replaceChildren(...d.rows.map(([label,url])=>new Option(label,url)))
  select.onchange();panel.hidden=false
- }catch{say('请求超时或本地服务不可用，请重试')}finally{$('#go').disabled=false}
+ }catch{say('请求超时或解析服务不可用，请重试')}finally{$('#go').disabled=false}
 }
 </script></html>"""
 
 if __name__=='__main__':
-    server=ThreadingHTTPServer(('127.0.0.1',8765),Handler)
+    server=ThreadingHTTPServer(('0.0.0.0' if container else '127.0.0.1',8765),Handler)
     socket.getaddrinfo=public_dns
-    webbrowser.open('http://127.0.0.1:8765/')
+    if not container:
+        webbrowser.open('http://127.0.0.1:8765/')
     server.serve_forever()
