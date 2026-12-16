@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-venv ca
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir "yt-dlp[default]==2026.12.12"
 WORKDIR /app
-COPY app.py .
+COPY app.py index.html ./
 ENV VIDEO_CONTAINER=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER node
 EXPOSE 8765
