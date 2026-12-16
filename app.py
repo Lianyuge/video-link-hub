@@ -69,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path != '/':
+        if urlsplit(self.path).path not in ('/', '/index.html'):
             return self.send_error(404)
         self.reply(PAGE)
 
@@ -93,51 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             slots.release()
 
-PAGE="""<!doctype html><html lang="zh-CN"><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1">
-<title>拾帧 · 视频解析</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#192039;background:radial-gradient(ellipse at 50% 28%,#e4e5ff,transparent 55%),#f7f8fc;font:15px system-ui;min-height:100vh}
-header,form,nav{display:flex;align-items:center;gap:10px}header{padding:26px 6%;font-size:21px;font-weight:800}
-b,button,a{border-radius:12px;background:#5745ee;color:white;padding:14px 21px;border:0;cursor:pointer;font:bold 15px system-ui;text-decoration:none}
-b{padding:8px 11px;cursor:default}small{margin-left:auto;color:#656c83;font:13px system-ui}
-main{width:min(760px,92%);margin:10vh auto;text-align:center}h1{font-size:clamp(32px,6vw,56px);letter-spacing:-1px;margin:14px 0}em{color:#5745ee;font-style:normal}
-p,footer{color:#667088;line-height:1.8}form,section{background:white;border-radius:21px;padding:12px;box-shadow:0 14px 48px #4440a31a;margin:34px 0 22px}
-input,select{font:16px system-ui;border:none;min-width:0;flex:1;padding:14px;background:white;color:inherit}
-button:hover,a:hover{filter:brightness(.92)}button:disabled{opacity:.6}.lite,select{background:#f1f2ff;color:#5144ce;border-radius:12px}
-section{text-align:left;padding:24px;overflow-wrap:anywhere}h2{margin:0;font-size:21px}video{width:100%;max-height:390px;background:#101225;border-radius:14px;margin:18px 0 0}
-footer{margin:60px 0;font-size:13px}#status{color:#5943cc;margin:20px}
-@media(max-width:620px){form,nav{flex-wrap:wrap}input,select{flex-basis:100%}button,a{flex:1;text-align:center;padding:13px 8px}main{margin-top:6vh}}
-</style>
-<header><b>▶</b> 拾帧 <small>●　私人解析</small></header>
-<main><em>VIDEO LINK HUB</em><h1>贴入链接，<em>解析视频</em></h1>
-<p>复制视频网址或整段分享文案，自动识别平台和可用画质</p>
-<form><input type=search required aria-label="视频地址" placeholder="粘贴视频链接或分享文案…"><button type=button class=lite id=pasteBtn>粘贴</button><button id=go>开始解析 →</button></form>
-<small>YouTube　·　抖音　·　哔哩哔哩　·　TikTok　·　Vimeo　·　更多平台</small>
-<div id=status role=status></div>
-<section hidden><h2></h2><p></p><nav><select aria-label="媒体格式"></select><button class=lite id=copyBtn>复制直链</button><a target=_blank rel=noreferrer>打开资源 ↗</a></nav>
-<video controls preload=none playsinline></video><small>直链有时效。部分格式需要专用播放器或原站授权。</small></section>
-<footer>仅解析你有权使用的公开内容 · 服务不保存解析历史</footer></main>
-<script>
-const $=s=>document.querySelector(s),input=$('input'),panel=$('section'),select=$('select'),video=$('video'),say=t=>$('#status').textContent=t
-$('#pasteBtn').onclick=async()=>{try{input.value=await navigator.clipboard.readText();say('')}catch{say('请长按输入框或按 Ctrl+V 粘贴链接')}input.focus()}
-$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(select.value);say('直链已复制')}catch{window.prompt('请长按或按 Ctrl+C 复制直链',select.value)}}
-select.onchange=()=>{video.src=$('a').href=select.value;say('')}
-video.onerror=()=>{if(!panel.hidden)say('浏览器无法播放此格式，请切换画质或打开资源')}
-$('form').onsubmit=async e=>{
- e.preventDefault()
- if($('#go').disabled)return
- panel.hidden=true;video.pause();$('#go').disabled=true;say('正在读取视频信息…')
- try{
- const r=await fetch('/parse',{method:'POST',headers:{'X-Parse':'1'},body:input.value,signal:AbortSignal.timeout(90000)})
- const d=await r.json()
- if(d.error)return say(d.error)
- $('h2').textContent=d.title;$('section p').textContent=d.meta
- select.replaceChildren(...d.rows.map(([label,url])=>new Option(label,url)))
- select.onchange();panel.hidden=false
- }catch{say('请求超时或解析服务不可用，请重试')}finally{$('#go').disabled=false}
-}
-</script></html>"""
+PAGE = pathlib.Path(__file__).with_name('index.html').read_text(encoding='utf-8')
 
 if __name__=='__main__':
     server=ThreadingHTTPServer(('0.0.0.0' if container else '127.0.0.1',8765),Handler)
