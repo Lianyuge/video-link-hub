@@ -130,10 +130,27 @@ def parse(text):
             [info.get('extractor'),info.get('uploader'),info.get('duration_string')])),rows=rows)
 
 class Handler(BaseHTTPRequestHandler):
+    pages_origin = 'https://lianyuge.github.io'
+
+    def do_OPTIONS(self):
+        if (self.path != '/parse' or self.headers.get('Host') != '127.0.0.1:8765'
+                or self.headers.get('Origin') != self.pages_origin
+                or self.headers.get('Access-Control-Request-Method') != 'POST'):
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', self.pages_origin)
+        self.send_header('Access-Control-Allow-Methods', 'POST')
+        self.send_header('Access-Control-Allow-Headers', 'X-Parse, Content-Type')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.end_headers()
+
     def reply(self,data,status=200):
         html = isinstance(data,str)
         body = (data if html else json.dumps(data)).encode()
         self.send_response(status)
+        if self.path == '/parse' and self.headers.get('Origin') == self.pages_origin:
+            self.send_header('Access-Control-Allow-Origin', self.pages_origin)
+            self.send_header('Vary', 'Origin')
         self.send_header('Content-Type',('text/html' if html else 'application/json')+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
@@ -148,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path!='/parse' or (self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
+            return self.send_error(403)
+        if self.headers.get('Origin') not in (None, self.pages_origin, 'http://127.0.0.1:8765'):
             return self.send_error(403)
         if not slots.acquire(False):
             return self.reply({'error':'任务较多，请稍后重试'},429)
