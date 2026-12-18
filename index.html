@@ -24,6 +24,10 @@ footer{margin:60px 0;font-size:13px}#status{color:#5943cc;margin:20px}
 <video controls preload=none playsinline></video><small>直链有时效。部分格式需要专用播放器或原站授权。</small></section>
 <footer>仅解析你有权使用的公开内容 · 服务不保存解析历史</footer></main>
 <script>
+if(location.origin==='https://lianyuge.github.io'){
+ document.querySelector('header small').textContent='●　需启动本机服务'
+ document.querySelector('footer').textContent='请在本机运行 start.cmd，并允许访问本地网络。仅解析有权使用的内容。'
+}
 const $=s=>document.querySelector(s),input=$('input'),panel=$('section'),select=$('select'),video=$('video'),say=t=>$('#status').textContent=t
 $('#pasteBtn').onclick=async()=>{try{input.value=await navigator.clipboard.readText();say('')}catch{say('请长按输入框或按 Ctrl+V 粘贴链接')}input.focus()}
 $('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(select.value);say('直链已复制')}catch{window.prompt('请长按或按 Ctrl+C 复制直链',select.value)}}
@@ -35,12 +39,12 @@ $('form').onsubmit=async e=>{
  if($('#go').disabled)return
  panel.hidden=true;video.pause();$('#go').disabled=true;say('正在读取视频信息…')
  try{
- const r=await fetch('/parse',{method:'POST',headers:{'X-Parse':'1'},body:input.value,signal:AbortSignal.timeout(90000)})
+ const r=await fetch('http://127.0.0.1:8765/parse',{method:'POST',headers:{'X-Parse':'1'},body:input.value,signal:AbortSignal.timeout(90000)})
  const d=await r.json()
  if(d.error)return say(d.error)
  $('h2').textContent=d.title;$('section p').textContent=d.meta
  select.replaceChildren(...d.rows.map(([label,url])=>new Option(label,url)))
  select.onchange();panel.hidden=false
- }catch{say('请求超时或解析服务不可用，请重试')}finally{$('#go').disabled=false}
+ }catch(err){say(err.name==='TimeoutError'?'解析超时，请稍后重试':'连接不到本机服务。请双击 start.cmd 启动，并允许此网站访问本地网络。也可直接打开 http://127.0.0.1:8765/')}finally{$('#go').disabled=false}
 }
 </script></body></html>
