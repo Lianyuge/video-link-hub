@@ -5,14 +5,13 @@ from urllib.parse import urlsplit
 sys.path.insert(0,str(pathlib.Path(__file__).parent/'.deps'))
 import yt_dlp
 from urllib.request import getproxies
-container = os.getenv('VIDEO_CONTAINER') == '1'
 proxy = os.getenv('YOUTUBE_PROXY') or getproxies().get('https','')
 gateway = urlsplit(proxy)
 
 # Apply to redirects and secondary media lookups too.
 resolve = socket.getaddrinfo
 def public_dns(*args, **kwargs):
-    if gateway.hostname and (container or gateway.hostname == '127.0.0.1') and args[:2] == (gateway.hostname,gateway.port):
+    if gateway.hostname and gateway.hostname == '127.0.0.1' and args[:2] == (gateway.hostname,gateway.port):
         return resolve(*args, **kwargs)
     answers = resolve(*args, **kwargs)
     for item in answers:
@@ -74,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(PAGE)
 
     def do_POST(self):
-        if self.path!='/parse' or (not container and self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
+        if self.path!='/parse' or (self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
             return self.send_error(403)
         if not slots.acquire(False):
             return self.reply({'error':'任务较多，请稍后重试'},429)
@@ -96,8 +95,7 @@ class Handler(BaseHTTPRequestHandler):
 PAGE = pathlib.Path(__file__).with_name('index.html').read_text(encoding='utf-8')
 
 if __name__=='__main__':
-    server=ThreadingHTTPServer(('0.0.0.0' if container else '127.0.0.1',8765),Handler)
+    server=ThreadingHTTPServer(('127.0.0.1',8765),Handler)
     socket.getaddrinfo=public_dns
-    if not container:
-        webbrowser.open('http://127.0.0.1:8765/')
+    webbrowser.open('http://127.0.0.1:8765/')
     server.serve_forever()
