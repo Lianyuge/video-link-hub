@@ -34,6 +34,12 @@ def parse(text):
                 cachedir=False, js_runtimes={'node':{},'deno':{}})
     if parts.hostname in ('youtube.com','www.youtube.com','m.youtube.com','youtu.be','music.youtube.com'):
         opts['proxy'] = proxy
+    if parts.hostname in ('instagram.com','www.instagram.com','m.instagram.com','instagr.am','www.instagr.am'):
+        opts['proxy'] = proxy
+        post = re.fullmatch(r'/(?:[\w.]+/)?(reels?|p|tv)/([\w-]+)/?', parts.path)
+        if post:
+            kind, code = post.groups()
+            url = f"https://www.instagram.com/{'reel' if kind == 'reels' else kind}/{code}/"
     with yt_dlp.YoutubeDL(opts) as engine:
         info = engine.extract_info(url, download=False)
         if 'entries' in info:
