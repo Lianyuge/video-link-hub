@@ -14,7 +14,7 @@ section{text-align:left;padding:24px;overflow-wrap:anywhere}h2{margin:0;font-siz
 footer{margin:60px 0;font-size:13px}#status{color:#5943cc;margin:20px}
 @media(max-width:620px){form,nav{flex-wrap:wrap}input,select{flex-basis:100%}button,a{flex:1;text-align:center;padding:13px 8px}main{margin-top:6vh}}
 </style></head><body>
-<header><b>▶</b> 拾帧 <small>●　私人解析</small></header>
+<header><b>▶</b> 拾帧 <small>●　本机解析</small></header>
 <main><em>VIDEO LINK HUB</em><h1>贴入链接，<em>解析视频</em></h1>
 <p>复制视频网址或整段分享文案，自动识别平台和可用画质</p>
 <form><input type=search required aria-label="视频地址" placeholder="粘贴视频链接或分享文案…"><button type=button class=lite id=pasteBtn>粘贴</button><button id=go>开始解析 →</button></form>
@@ -31,7 +31,7 @@ select.onchange=()=>{video.src=$('a').href=select.value;say('')}
 video.onerror=()=>{if(!panel.hidden)say('浏览器无法播放此格式，请切换画质或打开资源')}
 $('form').onsubmit=async e=>{
  e.preventDefault()
- if(location.protocol==='file:')return say('这是首页预览。请通过 NAS 网站地址打开，才能连接解析服务。')
+ if(location.protocol==='file:')return say('这是首页预览。请双击项目里的 start.cmd 启动本机解析服务。')
  if($('#go').disabled)return
  panel.hidden=true;video.pause();$('#go').disabled=true;say('正在读取视频信息…')
  try{
