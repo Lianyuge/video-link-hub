@@ -21,7 +21,67 @@ def public_dns(*args, **kwargs):
     return answers
 
 slots = threading.BoundedSemaphore(3)
+def douyin(url):
+    import requests
+    with requests.Session() as session:
+        session.trust_env = False
+        session.headers['User-Agent'] = ('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) '
+            'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1')
+        if urlsplit(url).hostname == 'v.douyin.com':
+            with session.get(url, stream=True, timeout=8) as response:
+                url = response.url
+        match = re.search(r'/(?:video|note)/(\d+)', urlsplit(url).path)
+        if not match:
+            return
+        page = session.get('https://www.iesdouyin.com/share/video/'+match[1]+'/', timeout=10)
+        marker = re.search(r'window\._ROUTER_DATA\s*=\s*', page.text)
+        if not marker:
+            return
+        data = json.JSONDecoder().raw_decode(page.text[marker.end():])[0]
+        for block in data['loaderData'].values():
+            items = (block or {}).get('videoInfoRes',{}).get('item_list',[])
+            for item in items:
+                video = item.get('video') or {}
+                links = (video.get('play_addr') or {}).get('url_list',[])
+                rows = [['视频 · MP4 · 线路 '+str(i),link] for i,link in enumerate(links,1)
+                        if link.startswith('https://')]
+                if rows:
+                    shared = rows[0][1]
+                    rows = []
+                    if urlsplit(shared).hostname == 'aweme.snssdk.com' and '/playwm/' in shared:
+                        normal = shared.replace('/playwm/', '/play/')
+                        for quality in ('1080p','720p'):
+                            source = re.sub(r'([?&]ratio=)[^&]+', lambda m: m[1]+quality, normal)
+                            try:
+                                with session.get(source, stream=True, timeout=6) as media:
+                                    if not media.ok or not media.url.startswith('https://'):
+                                        continue
+                                    head = next(media.iter_content(65536), b'')
+                                    if b'ftyp' not in head[:40]:
+                                        continue
+                                    label = '高清优先' if quality=='1080p' else '标准'
+                                    # MP4 track header ends with two 16.16 fixed-point dimensions.
+                                    for box in re.finditer(b'tkhd', head):
+                                        start = box.start()-4
+                                        size = int.from_bytes(head[start:start+4], 'big')
+                                        end = start+size
+                                        if size not in (92,104) or end>len(head):
+                                            continue
+                                        w = int.from_bytes(head[end-8:end-6],'big')
+                                        h = int.from_bytes(head[end-4:end-2],'big')
+                                        if w and h:
+                                            label = f'{w}×{h}'
+                                            break
+                                    if not any(label == row[0].split(' · ')[1] for row in rows):
+                                        rows.append(['视频 · '+label+' · MP4', media.url])
+                            except requests.RequestException:
+                                continue
+                    rows.append(['分享版 · 可能含平台水印', shared])
+                    return dict(title=item.get('desc') or '抖音视频',
+                                meta='抖音 / '+item.get('author',{}).get('nickname',''),rows=rows)
+
 def parse(text):
+    text = text.replace(r'\:', ':').replace(r'\/', '/')
     match = re.search(r'https?://[^\s<>"，。！？【】]+', text, re.I)
     if not match:
         raise ValueError
@@ -29,6 +89,14 @@ def parse(text):
     parts = urlsplit(url)
     if not parts.hostname or parts.username or parts.port not in (None,80,443):
         raise ValueError
+    if parts.hostname in ('v.douyin.com','www.douyin.com','douyin.com','www.iesdouyin.com'):
+        import requests
+        try:
+            result = douyin(url)
+            if result:
+                return result
+        except (requests.RequestException, KeyError, ValueError, TypeError, AttributeError):
+            pass
     opts = dict(quiet=True, no_warnings=True, noplaylist=True, playlistend=1,
                 proxy='', socket_timeout=12, retries=1, extractor_retries=1,
                 cachedir=False, js_runtimes={'node':{},'deno':{}})
