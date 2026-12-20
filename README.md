@@ -1,9 +1,5 @@
-# 连宇用拾帧 · Windows 本机版
+# 拾帧 · GitHub 云端版
 
-双击 start.cmd，浏览器会打开 http://127.0.0.1:8765/ 。保持启动窗口运行，关闭窗口即可停止。直接打开 index.html 只能预览页面。
+[创建 Codespace](https://codespaces.new/Lianyuge/video-link-hub) 或 [恢复已有环境](https://github.com/codespaces)。启动时自动安装依赖运行解析服务。在 Ports 面板打开私有端口 8765，用该地址解析。可在 [Pages 入口](https://lianyuge.github.io/video-link-hub/) 保存转发地址。无需在个人电脑运行脚本。
 
-粘贴单条公开视频链接或分享文案，点击「开始解析」，选择格式播放或复制直链。请仅处理有权使用的内容。
-
-服务仅监听本机回环地址。解析需要联网，YouTube 和 Instagram 使用系统 HTTPS 代理或 YOUTUBE_PROXY，其他平台直连。部分站点可能要求登录，直链可能过期或音画分离。
-
-启动脚本优先使用 Codex 自带的 Python，也可以安装 Python 3.11+ 和 Node.js 22+。首次启动会将 yt-dlp 及相关依赖安装到项目的 .deps 目录。
+保持端口私有。Codespaces 会消耗计算和存储额度，闲置后暂停。解析受云端网络、平台登录和临时直链限制，仅处理有权使用的内容。启动日志位于 /tmp/video-link-hub.log。
