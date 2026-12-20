@@ -130,27 +130,10 @@ def parse(text):
             [info.get('extractor'),info.get('uploader'),info.get('duration_string')])),rows=rows)
 
 class Handler(BaseHTTPRequestHandler):
-    pages_origin = 'https://lianyuge.github.io'
-
-    def do_OPTIONS(self):
-        if (self.path != '/parse' or self.headers.get('Host') != '127.0.0.1:8765'
-                or self.headers.get('Origin') != self.pages_origin
-                or self.headers.get('Access-Control-Request-Method') != 'POST'):
-            return self.send_error(403)
-        self.send_response(204)
-        self.send_header('Access-Control-Allow-Origin', self.pages_origin)
-        self.send_header('Access-Control-Allow-Methods', 'POST')
-        self.send_header('Access-Control-Allow-Headers', 'X-Parse, Content-Type')
-        self.send_header('Access-Control-Allow-Private-Network', 'true')
-        self.end_headers()
-
     def reply(self,data,status=200):
         html = isinstance(data,str)
         body = (data if html else json.dumps(data)).encode()
         self.send_response(status)
-        if self.path == '/parse' and self.headers.get('Origin') == self.pages_origin:
-            self.send_header('Access-Control-Allow-Origin', self.pages_origin)
-            self.send_header('Vary', 'Origin')
         self.send_header('Content-Type',('text/html' if html else 'application/json')+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
@@ -164,9 +147,9 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(PAGE)
 
     def do_POST(self):
-        if self.path!='/parse' or (self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
+        if self.path!='/parse' or (not CLOUD and self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
             return self.send_error(403)
-        if self.headers.get('Origin') not in (None, self.pages_origin, 'http://127.0.0.1:8765'):
+        if self.headers.get('Origin') not in (None, ORIGIN):
             return self.send_error(403)
         if not slots.acquire(False):
             return self.reply({'error':'任务较多，请稍后重试'},429)
@@ -185,10 +168,14 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             slots.release()
 
+CLOUD = os.getenv('CODESPACE_NAME')
+DOMAIN = os.getenv('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN','app.github.dev')
+ORIGIN = f'https://{CLOUD}-8765.{DOMAIN}' if CLOUD else 'http://127.0.0.1:8765'
 PAGE = pathlib.Path(__file__).with_name('index.html').read_text(encoding='utf-8')
 
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',8765),Handler)
     socket.getaddrinfo=public_dns
-    webbrowser.open('http://127.0.0.1:8765/')
+    if not CLOUD:
+        webbrowser.open(ORIGIN)
     server.serve_forever()
