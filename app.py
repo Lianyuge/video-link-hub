@@ -142,15 +142,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == '/health':
+            return self.reply({'service':'video-link-hub','version':2})
         if urlsplit(self.path).path not in ('/', '/index.html'):
             return self.send_error(404)
         self.reply(PAGE)
 
     def do_POST(self):
         if self.path!='/parse' or (not CLOUD and self.headers.get('Host')!='127.0.0.1:8765') or self.headers.get('X-Parse')!='1':
-            return self.send_error(403)
-        if self.headers.get('Origin') not in (None, ORIGIN):
-            return self.send_error(403)
+            return self.reply({'error':'解析请求校验失败，请刷新页面。'},403)
+        site = self.headers.get('Sec-Fetch-Site')
+        # The forwarding proxy can rewrite Origin. Only accept browser requests
+        # with same-origin fetch metadata or an exact Origin match.
+        if site in ('cross-site', 'same-site') or (
+                self.headers.get('Origin') not in (None, ORIGIN)
+                and not (CLOUD and site == 'same-origin')):
+            return self.reply({'error':'来源校验失败，请从端口面板直接打开 8765。'},403)
         if not slots.acquire(False):
             return self.reply({'error':'任务较多，请稍后重试'},429)
         try:
